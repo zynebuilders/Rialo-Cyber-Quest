@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rialo: Identity Quest</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0a0a1a 0%, #1a1a3a 100%);
+            color: #00ffff;
+            font-family: 'Courier New', monospace;
+            overflow: hidden;
+            height: 100vh;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 10;
+            color: #00ff00;
+            font-size: 14px;
+            text-shadow: 0 0 10px #00ff00;
+        }
+        
+        #timer {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 10;
+            color: #ff5500;
+            font-size: 16px;
+            text-shadow: 0 0 10px #ff5500;
+        }
+        
+        #score {
+            position: absolute;
+            top: 50px;
+            right: 20px;
+            z-index: 10;
+            color: #ffff00;
+            font-size: 16px;
+            text-shadow: 0 0 10px #ffff00;
+        }
+        
+        .screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 20, 40, 0.9);
+            border: 2px solid #00ffff;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            z-index: 20;
+            box-shadow: 0 0 30px rgba(0, 255, 255, 0.5);
+            backdrop-filter: blur(10px);
+        }
+        
+        #menuScreen {
+            min-width: 300px;
+        }
+        
+        #gameOverScreen, #levelCompleteScreen {
+            display: none;
+        }
+        
+        h1 {
+            color: #00ffff;
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #00ffff;
+        }
+        
+        h2 {
+            color: #00ff00;
+            font-size: 1.8em;
+            margin-bottom: 15px;
+        }
+        
+        p {
+            color: #ffffff;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #00ffff 0%, #0088ff 100%);
+            border: none;
+            border-radius: 5px;
+            color: #000;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.8);
+        }
+        
+        .puzzle-container {
+            background: rgba(0, 30, 60, 0.8);
+            border: 1px solid #00ffff;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        
+        .logic-gate {
+            width: 60px;
+            height: 40px;
+            background: #ff00ff;
+            margin: 10px;
+            cursor: pointer;
+            border-radius: 5px;
+            display: inline-block;
+            text-align: center;
+            line-height: 40px;
+            color: white;
+            font-weight: bold;
+        }
+        
+        .pattern-cell {
+            width: 40px;
+            height: 40px;
+            border: 1px solid #00ffff;
+            margin: 2px;
+            display: inline-block;
+            cursor: pointer;
+        }
+        
+        .active {
+            background: #00ffff;
+        }
+        
+        .glitch-effect {
+            animation: glitch 0.5s infinite;
+        }
+        
+        @keyframes glitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-5px, 5px); }
+            40% { transform: translate(-5px, -5px); }
+            60% { transform: translate(5px, 5px); }
+            80% { transform: translate(5px, -5px); }
+            100% { transform: translate(0); }
+        }
+        
+        @keyframes scan {
+            0% { background-position: 0 -100%; }
+            100% { background-position: 0 200%; }
+        }
+        
+        .scan-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(to right, transparent, #00ff00, transparent);
+            animation: scan 2s linear infinite;
+            z-index: 5;
+        }
+        
+        .data-fragment {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: radial-gradient(circle, #00ffff, #0088ff);
+            border-radius: 50%;
+            box-shadow: 0 0 15px #00ffff;
+            z-index: 3;
+        }
+        
+        .virus {
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            background: radial-gradient(circle, #ff0000, #880000);
+            border-radius: 50%;
+            box-shadow: 0 0 10px #ff0000;
+            z-index: 4;
+        }
+        
+        .intrusion-bot {
+            position: absolute;
+            width: 25px;
+            height: 25px;
+            background: radial-gradient(circle, #ff5500, #883300);
+            border-radius: 50%;
+            box-shadow: 0 0 15px #ff5500;
+            z-index: 4;
+        }
+        
+        .choice-button {
+            display: block;
+            width: 100%;
+            margin: 10px 0;
+            text-align: left;
+            padding: 15px;
+            background: rgba(0, 100, 200, 0.3);
+            border: 1px solid #00ffff;
+            border-radius: 5px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .choice-button:hover {
+            background: rgba(0, 150, 255, 0.5);
+            transform: translateX(5px);
+        }
+        
+        .firewall-button {
+            width: 80px;
+            height: 80px;
+            background: radial-gradient(circle, #ff0000, #880000);
+            border-radius: 50%;
+            border: 2px solid white;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 10px;
+            display: inline-block;
+            line-height: 80px;
+            text-align: center;
+            transition: all 0.1s ease;
+        }
+        
+        .firewall-button.active {
+            background: radial-gradient(circle, #00ff00, #008800);
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        <div class="scan-line"></div>
+        
+        <div id="ui">
+            <div id="level">Level: 1</div>
+            <div id="fragments">Fragmen: 0/5</div>
+            <div id="lives">Nyawa: 3</div>
+        </div>
+        
+        <div id="timer">Waktu: 120</div>
+        <div id="score">Skor: 0</div>
+        
+        <div id="menuScreen" class="screen">
+            <h1>Rialo: Identity Quest</h1>
+            <p>Tahun 2045. Kebocoran data besar telah terjadi. Kumpulkan fragmen identitas sebelum hacker mengambil alih.</p>
+            <button id="startButton">Mulai Misi</button>
+            <button id="challengeButton">Mode Tantangan</button>
+        </div>
+        
+        <div id="gameOverScreen" class="screen">
+            <h2>Misi Gagal</h2>
+            <p>Hacker telah mengambil alih fragmen identitas.</p>
+            <div id="finalScore">Skor Akhir: 0</div>
+            <button id="restartButton">Coba Lagi</button>
+        </div>
+        
+        <div id="levelCompleteScreen" class="screen">
+            <h2>Level Selesai!</h2>
+            <p>Fragmen identitas berhasil diamankan.</p>
+            <div id="levelScore">Skor Level: 0</div>
+            <button id="nextLevelButton">Level Berikutnya</button>
+        </div>
+        
+        <div id="puzzleScreen" class="screen" style="display: none;">
+            <h2 id="puzzleTitle">Puzzle Dekripsi</h2>
+            <div id="puzzleContent"></div>
+            <button id="solvePuzzle">Selesaikan</button>
+        </div>
+        
+        <div id="choiceScreen" class="screen" style="display: none;">
+            <h2>Keputusan Kritis</h2>
+            <p id="choiceText">Anda harus memilih...</p>
+            <div id="choices"></div>
+        </div>
+    </div>
+
+    <script>
+        class Game {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.gameState = 'menu';
+                this.score = 0;
+                this.level = 1;
+                this.lives = 3;
+                this.fragmentsCollected = 0;
+                this.totalFragments = 5;
+                this.timeRemaining = 120;
+                this.entities = [];
+                this.puzzles = [];
+                this.keys = {};
+                this.mouse = { x: 0, y: 0, pressed: false };
+                this.touch = { x: 0, y: 0, active: false };
+                this.lastTime = 0;
+                this.puzzleActive = false;
+                this.choiceActive = false;
+                
+                this.setupCanvas();
+                this.setupInput();
+                this.setupAudio();
+                this.createPuzzles();
+                this.gameLoop();
+            }
+            
+            setupCanvas() {
+                this.canvas.width = window.innerWidth;
+                this.canvas.height = window.innerHeight;
+                
+                window.addEventListener('resize', () => {
+                    this.canvas.width = window.innerWidth;
+                    this.canvas.height = window.innerHeight;
+                });
+            }
+            
+            setupInput() {
+                // Keyboard controls
+                document.addEventListener('keydown', (e) => {
+                    this.keys[e.code] = true;
+                    if (e.code === 'Escape') this.togglePause();
+                });
+                
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.code] = false;
+                });
+                
+                // Mouse controls
+                this.canvas.addEventListener('mousedown', (e) => {
+                    this.mouse.pressed = true;
+                    const rect = this.canvas.getBoundingClientRect();
+                    this.mouse.x = (e.clientX - rect.left) * (this.canvas.width / rect.width);
+                    this.mouse.y = (e.clientY - rect.top) * (this.canvas.height / rect.height);
+                    this.handleClick();
+                });
+                
+                this.canvas.addEventListener('mousemove', (e) => {
+                    const rect = this.canvas.getBoundingClientRect();
+                    this.mouse.x = (e.clientX - rect.left) * (this.canvas.width / rect.width);
+                    this.mouse.y = (e.clientY - rect.top) * (this.canvas.height / rect.height);
+                });
+                
+                this.canvas.addEventListener('mouseup', () => {
+                    this.mouse.pressed = false;
+                });
+                
+                // Touch controls
+                this.canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    this.touch.active = true;
+                    const rect = this.canvas.getBoundingClientRect();
+                    const touch = e.touches[0];
+                    this.touch.x = (touch.clientX - rect.left) * (this.canvas.width / rect.width);
+                    this.touch.y = (touch.clientY - rect.top) * (this.canvas.height / rect.height);
+                    this.handleClick();
+                });
+                
+                this.canvas.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    const rect = this.canvas.getBoundingClientRect();
+                    const touch = e.touches[0];
+                    this.touch.x = (touch.clientX - rect.left) * (this.canvas.width / rect.width);
+                    this.touch.y = (touch.clientY - rect.top) * (this.canvas.height / rect.height);
+                });
+                
+                this.canvas.addEventListener('touchend', () => {
+                    this.touch.active = false;
+                });
+                
+                // UI buttons
+                document.getElementById('startButton').addEventListener('click', () => this.startGame());
+                document.getElementById('restartButton').addEventListener('click', () => this.restartGame());
+                document.getElementById('nextLevelButton').addEventListener('click', () => this.nextLevel());
+                document.getElementById('solvePuzzle').addEventListener('click', () => this.checkPuzzleSolution());
+            }
+            
+            setupAudio() {
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                this.sounds = {};
+                
+                // Create simple beep sounds
+                this.createSound('collect', 800, 0.3);
+                this.createSound('puzzle', 600, 0.2);
+                this.createSound('danger', 300, 0.4);
+                this.createSound('success', 1200, 0.3);
+                this.createSound('failure', 200, 0.5);
+            }
+            
+            createSound(name, frequency, duration) {
+                const oscillator = this.audioContext.createOscillator();
+                const gainNode = this.audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(this.audioContext.destination);
+                
+                oscillator.frequency.value = frequency;
+                oscillator.type = 'sine';
+                
+                gainNode.gain.setValueAtTime(0.3, this.audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, this.audioContext.currentTime + duration);
+                
+                oscillator.start(this.audioContext.currentTime);
+                oscillator.stop(this.audioContext.currentTime + duration);
+                
+                this.sounds[name] = { oscillator, gainNode };
+            }
+            
+            playSound(name) {
+                try {
+                    this.createSound(name, 
+                        name === 'collect' ? 800 : 
+                        name === 'puzzle' ? 600 : 
+                        name === 'danger' ? 300 : 
+                        name === 'success' ? 1200 : 200,
+                        0.3
+                    );
+                } catch (e) {
+                    console.log('Audio not available');
+                }
+            }
+            
+            createPuzzles() {
+                this.puzzles = [
+                    {
+                        type: 'decrypt',
+                        title: 'Dekripsi Kode Fragmen',
+                        solution: 'RIALO2045',
+                        scrambled: 'LROA5I240',
+                        completed: false
+                    },
+                    {
+                        type: 'logic',
+                        title: 'Konfigurasi Gerbang Logika',
+                        solution: ['AND', 'OR', 'XOR'],
+                        gates: ['AND', 'OR', 'XOR', 'NAND', 'NOR'],
+                        completed: false
+                    },
+                    {
+                        type: 'pattern',
+                        title: 'Pola Enkripsi',
+                        solution: [1, 4, 7, 8, 9],
+                        pattern: 9,
+                        completed: false
+                    },
+                    {
+                        type: 'firewall',
+                        title: 'Firewall Defense',
+                        buttons: 6,
+                        sequence: [],
+                        completed: false
+                    }
+                ];
+            }
+            
+            startGame() {
+                this.gameState = 'playing';
+                document.getElementById('menuScreen').style.display = 'none';
+                this.generateLevel();
+                this.timeRemaining = 120;
+                this.lastTime = performance.now();
+            }
+            
+            restartGame() {
+                this.gameState = 'playing';
+                this.score = 0;
+                this.lives = 3;
+                this.fragmentsCollected = 0;
+                this.timeRemaining = 120;
+                document.getElementById('gameOverScreen').style.display = 'none';
+                this.generateLevel();
+            }
+            
+            nextLevel() {
+                this.level++;
+                this.fragmentsCollected = 0;
+                this.totalFragments = 5 + this.level * 2;
+                this.timeRemaining = 120 + this.level * 30;
+                document.getElementById('levelCompleteScreen').style.display = 'none';
+                this.generateLevel();
+            }
+            
+            generateLevel() {
+                this.entities = [];
+                
+                // Create data fragments
+                for (let i = 0; i < this.totalFragments; i++) {
+                    this.entities.push({
+                        type: 'fragment',
+                        x: Math.random() * (this.canvas.width - 40) + 20,
+                        y: Math.random() * (this.canvas.height - 40) + 20,
+                        collected: false
+                    });
+                }
+                
+                // Create viruses
+                for (let i = 0; i < 3 + this.level; i++) {
+                    this.entities.push({
+                        type: 'virus',
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height,
+                        speed: 1 + this.level * 0.5,
+                        direction: Math.random() * Math.PI * 2
+                    });
+                }
+                
+                // Create intrusion bots
+                for (let i = 0; i < 2 + this.level; i++) {
+                    this.entities.push({
+                        type: 'intrusion_bot',
+                        x: Math.random() * this.canvas.width,
+                        y: Math.random() * this.canvas.height,
+                        speed: 2 + this.level * 0.3,
+                        targetX: this.canvas.width / 2,
+                        targetY: this.canvas.height / 2
+                    });
+                }
+                
+                // Update UI
+                document.getElementById('level').textContent = `Level: ${this.level}`;
+                document.getElementById('fragments').textContent = `Fragmen: ${this.fragmentsCollected}/${this.totalFragments}`;
+                document.getElementById('lives').textContent = `Nyawa: ${this.lives}`;
+            }
+            
+            update(deltaTime) {
+                if (this.gameState !== 'playing') return;
+                
+                // Update timer
+                this.timeRemaining -= deltaTime;
+                if (this.timeRemaining <= 0) {
+                    this.gameOver();
+                    return;
+                }
+                
+                // Update entities
+                this.entities.forEach(entity => {
+                    if (entity.type === 'virus') {
+                        // Move viruses randomly
+                        entity.x += Math.cos(entity.direction) * entity.speed;
+                        entity.y += Math.sin(entity.direction) * entity.speed;
+                        
+                        // Bounce off edges
+                        if (entity.x < 0 || entity.x > this.canvas.width) {
+                            entity.direction = Math.PI - entity.direction;
+                        }
+                        if (entity.y < 0 || entity.y > this.canvas.height) {
+                            entity.direction = -entity.direction;
+                        }
+                        
+                        // Occasionally change direction
+                        if (Math.random() < 0.01) {
+                            entity.direction = Math.random() * Math.PI * 2;
+                        }
+                    }
+                    else if (entity.type === 'intrusion_bot') {
+                        // Move toward player or random target
+                        const dx = entity.targetX - entity.x;
+                        const dy = entity.targetY - entity.y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (dist > 5) {
+                            entity.x += (dx / dist) * entity.speed;
+                            entity.y += (dy / dist) * entity.speed;
+                        } else {
+                            // New random target
+                            entity.targetX = Math.random() * this.canvas.width;
+                            entity.targetY = Math.random() * this.canvas.height;
+                        }
+                    }
+                });
+                
+                // Check collisions
+                this.checkCollisions();
+                
+                // Update UI
+                document.getElementById('timer').textContent = `Waktu: ${Math.ceil(this.timeRemaining)}`;
+                document.getElementById('score').textContent = `Skor: ${this.score}`;
+                document.getElementById('fragments').textContent = `Fragmen: ${this.fragmentsCollected}/${this.totalFragments}`;
+                
+                // Check level completion
+                if (this.fragmentsCollected >= this.totalFragments) {
+                    this.levelComplete();
+                }
+            }
+            
+            checkCollisions() {
+                const mouseX = this.mouse.pressed ? this.mouse.x : this.touch.active ? this.touch.x : -100;
+                const mouseY = this.mouse.pressed ? this.mouse.y : this.touch.active ? this.touch.y : -100;
+                
+                this.entities.forEach(entity => {
+                    if (entity.type === 'fragment' && !entity.collected) {
+                        const dx = mouseX - entity.x;
+                        const dy = mouseY - entity.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance < 20) {
+                            entity.collected = true;
+                            this.fragmentsCollected++;
+                            this.score += 100;
+                            this.playSound('collect');
+                            
+                            // Random chance to trigger puzzle
+                            if (Math.random() < 0.3 && !this.puzzleActive) {
+                                this.triggerPuzzle();
+                            }
+                        }
+                    }
+                    
+                    if (entity.type === 'virus' || entity.type === 'intrusion_bot') {
+                        const dx = mouseX - entity.x;
+                        const dy = mouseY - entity.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance < 25) {
+                            this.lives--;
+                            this.playSound('danger');
+                            document.getElementById('lives').textContent = `Nyawa: ${this.lives}`;
+                            document.getElementById('lives').classList.add('glitch-effect');
+                            setTimeout(() => {
+                                document.getElementById('lives').classList.remove('glitch-effect');
+                            }, 1000);
+                            
+                            if (this.lives <= 0) {
+                                this.gameOver();
+                            }
+                        }
+                    }
+                });
+            }
+            
+            triggerPuzzle() {
+                this.puzzleActive = true;
+                const randomPuzzle = this.puzzles[Math.floor(Math.random() * this.puzzles.length)];
+                
+                document.getElementById('puzzleTitle').textContent = randomPuzzle.title;
+                document.getElementById('puzzleContent').innerHTML = '';
+                
+                switch (randomPuzzle.type) {
+                    case 'decrypt':
+                        this.setupDecryptPuzzle(randomPuzzle);
+                        break;
+                    case 'logic':
+                        this.setupLogicPuzzle(randomPuzzle);
+                        break;
+                    case 'pattern':
+                        this.setupPatternPuzzle(randomPuzzle);
+                        break;
+                    case 'firewall':
+                        this.setupFirewallPuzzle(randomPuzzle);
+                        break;
+                }
+                
+                document.getElementById('puzzleScreen').style.display = 'block';
+                this.playSound('puzzle');
+            }
+            
+            setupDecryptPuzzle(puzzle) {
+                const container = document.createElement('div');
+                container.className = 'puzzle-container';
+                
+                const scrambled = document.createElement('div');
+                scrambled.textContent = `Kode: ${puzzle.scrambled}`;
+                scrambled.style.marginBottom = '20px';
+                scrambled.style.fontSize = '24px';
+                scrambled.style.letterSpacing = '5px';
+                
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.id = 'decryptInput';
+                input.style.padding = '10px';
+                input.style.fontSize = '16px';
+                input.style.width = '200px';
+                input.style.textAlign = 'center';
+                input.style.letterSpacing = '2px';
+                
+                container.appendChild(scrambled);
+                container.appendChild(input);
+                document.getElementById('puzzleContent').appendChild(container);
+            }
+            
+            setupLogicPuzzle(puzzle) {
+                const container = document.createElement('div');
+                container.className = 'puzzle-container';
+                
+                const instruction = document.createElement('p');
+                instruction.textContent = 'Susun gerbang logika: AND → OR → XOR';
+                instruction.style.marginBottom = '20px';
+                
+                const slots = document.createElement('div');
+                slots.id = 'logicSlots';
+                slots.style.marginBottom = '20px';
+                
+                for (let i = 0; i < 3; i++) {
+                    const slot = document.createElement('div');
+                    slot.className = 'logic-gate';
+                    slot.id = `slot${i}`;
+                    slot.textContent = '?';
+                    slot.style.background = '#333';
+                    slot.onclick = () => this.selectLogicGate(i);
+                    slots.appendChild(slot);
+                }
+                
+                const gates = document.createElement('div');
+                puzzle.gates.forEach((gate, index) => {
+                    const gateBtn = document.createElement('div');
+                    gateBtn.className = 'logic-gate';
+                    gateBtn.textContent = gate;
+                    gateBtn.onclick = () => this.placeLogicGate(gate);
+                    gates.appendChild(gateBtn);
+                });
+                
+                container.appendChild(instruction);
+                container.appendChild(slots);
+                container.appendChild(gates);
+                document.getElementById('puzzleContent').appendChild(container);
+                
+                this.currentPuzzle = puzzle;
+                this.selectedSlot = null;
+            }
+            
+            setupPatternPuzzle(puzzle) {
+                const container = document.createElement('div');
+                container.className = 'puzzle-container';
+                
+                const instruction = document.createElement('p');
+                instruction.textContent = 'Klik pola yang sesuai:';
+                instruction.style.marginBottom = '20px';
+                
+                const grid = document.createElement('div');
+                grid.style.display = 'grid';
+                grid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+                grid.style.gap = '5px';
+                grid.style.marginBottom = '20px';
+                
+                for (let i = 1; i <= 9; i++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'pattern-cell';
+                    cell.dataset.index = i;
+                    cell.onclick = () => this.togglePatternCell(i);
+                    grid.appendChild(cell);
+                }
+                
+                container.appendChild(instruction);
+                container.appendChild(grid);
+                document.getElementById('puzzleContent').appendChild(container);
+                
+                this.currentPuzzle = puzzle;
+                this.patternSelection = [];
+            }
+            
+            setupFirewallPuzzle(puzzle) {
+                const container = document.createElement('div');
+                container.className = 'puzzle-container';
+                
+                const instruction = document.createElement('p');
+                instruction.textContent = 'Klik tombol secepat mungkin saat berwarna hijau!';
+                instruction.style.marginBottom = '20px';
+                
+                const firewallGrid = document.createElement('div');
+                firewallGrid.style.display = 'grid';
+                firewallGrid.style.gridTemplateColumns = 'repeat(3, 1fr)';
+                firewallGrid.style.gap = '10px';
+                
+                // Generate random sequence
+                const sequence = [];
+                for (let i = 0; i < 6; i++) {
+                    sequence.push(Math.floor(Math.random() * 9));
+                }
+                puzzle.sequence = sequence;
+                
+                for (let i = 0; i < 9; i++) {
+                    const btn = document.createElement('div');
+                    btn.className = 'firewall-button';
+                    btn.dataset.index = i;
+                    btn.textContent = i + 1;
+                    btn.onclick = () => this.firewallButtonClick(i);
+                    firewallGrid.appendChild(btn);
+                }
+                
+                container.appendChild(instruction);
+                container.appendChild(firewallGrid);
+                document.getElementById('puzzleContent').appendChild(container);
+                
+                this.currentPuzzle = puzzle;
+                this.firewallSequenceIndex = 0;
+                
+                // Start sequence
+                this.showNextFirewallButton();
+            }
+            
+            selectLogicGate(slotIndex) {
+                this.selectedSlot = slotIndex;
+                document.querySelectorAll('.logic-gate').forEach(gate => {
+                    gate.style.border = 'none';
+                });
+                document.getElementById(`slot${slotIndex}`).style.border = '2px solid #00ffff';
+            }
+            
+            placeLogicGate(gate) {
+                if (this.selectedSlot !== null) {
+                    document.getElementById(`slot${this.selectedSlot}`).textContent = gate;
+                    document.getElementById(`slot${this.selectedSlot}`).style.background = '#ff00ff';
+                    this.selectedSlot = null;
+                }
+            }
+            
+            togglePatternCell(index) {
+                const cell = document.querySelector(`.pattern-cell[data-index="${index}"]`);
+                if (this.patternSelection.includes(index)) {
+                    this.patternSelection = this.patternSelection.filter(i => i !== index);
+                    cell.classList.remove('active');
+                } else {
+                    this.patternSelection.push(index);
+                    cell.classList.add('active');
+                }
+            }
+            
+            firewallButtonClick(index) {
+                if (index === this.currentPuzzle.sequence[this.firewallSequenceIndex]) {
+                    this.firewallSequenceIndex++;
+                    if (this.firewallSequenceIndex >= this.currentPuzzle.sequence.length) {
+                        this.checkPuzzleSolution();
+                    } else {
+                        this.showNextFirewallButton();
+                    }
+                } else {
+                    this.playSound('failure');
+                    document.querySelectorAll('.firewall-button').forEach(btn => {
+                        btn.classList.remove('active');
+                    });
+                }
+            }
+            
+            showNextFirewallButton() {
+                document.querySelectorAll('.firewall-button').forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                
+                setTimeout(() => {
+                    const nextIndex = this.currentPuzzle.sequence[this.firewallSequenceIndex];
+                    document.querySelector(`.firewall-button[data-index="${nextIndex}"]`).classList.add('active');
+                    this.playSound('danger');
+                }, 500);
+            }
+            
+            checkPuzzleSolution() {
+                const puzzleType = this.currentPuzzle.type;
+                let solved = false;
+                
+                switch (puzzleType) {
+                    case 'decrypt':
+                        const input = document.getElementById('decryptInput');
+                        solved = input.value.toUpperCase() === this.currentPuzzle.solution;
+                        break;
+                        
+                    case 'logic':
+                        const slots = document.querySelectorAll('#logicSlots > div');
+                        const solution = slots[0].textContent === 'AND' && 
+                                       slots[1].textContent === 'OR' && 
+                                       slots[2].textContent === 'XOR';
+                        solved = solution;
+                        break;
+                        
+                    case 'pattern':
+                        // Check if pattern matches solution (sorted comparison)
+                        const sortedSelection = [...this.patternSelection].sort((a, b) => a - b);
+                        const sortedSolution = [...this.currentPuzzle.solution].sort((a, b) => a - b);
+                        solved = JSON.stringify(sortedSelection) === JSON.stringify(sortedSolution);
+                        break;
+                        
+                    case 'firewall':
+                        solved = this.firewallSequenceIndex >= this.currentPuzzle.sequence.length;
+                        break;
+                }
+                
+                if (solved) {
+                    this.score += 200;
+                    this.playSound('success');
+                    document.getElementById('puzzleScreen').style.display = 'none';
+                    this.puzzleActive = false;
+                    
+                    // Random chance for narrative choice
+                    if (Math.random() < 0.2) {
+                        this.triggerNarrativeChoice();
+                    }
+                } else {
+                    this.playSound('failure');
+                    document.getElementById('puzzleContent').classList.add('glitch-effect');
+                    setTimeout(() => {
+                        document.getElementById('puzzleContent').classList.remove('glitch-effect');
+                    }, 500);
+                }
+            }
+            
+            triggerNarrativeChoice() {
+                this.choiceActive = true;
+                const choices = [
+                    {
+                        text: "Amankan data pribadi warga meski membutuhkan waktu lebih",
+                        effect: { time: -30, score: 100 }
+                    },
+                    {
+                        text: "Abaikan data pribadi untuk fokus pada misi utama",
+                        effect: { time: 10, score: -50 }
+                    }
+                ];
+                
+                document.getElementById('choiceText').textContent = 
+                    "Anda menemukan data pribadi warga. Apa yang akan Anda lakukan?";
+                
+                document.getElementById('choices').innerHTML = '';
+                choices.forEach((choice, index) => {
+                    const button = document.createElement('button');
+                    button.className = 'choice-button';
+                    button.textContent = choice.text;
+                    button.onclick = () => this.makeChoice(choice.effect);
+                    document.getElementById('choices').appendChild(button);
+                });
+                
+                document.getElementById('choiceScreen').style.display = 'block';
+            }
+            
+            makeChoice(effect) {
+                this.timeRemaining += effect.time;
+                this.score += effect.score;
+                document.getElementById('choiceScreen').style.display = 'none';
+                this.choiceActive = false;
+                this.playSound('collect');
+            }
+            
+            gameOver() {
+                this.gameState = 'gameover';
+                document.getElementById('finalScore').textContent = `Skor Akhir: ${this.score}`;
+                document.getElementById('gameOverScreen').style.display = 'block';
+                this.playSound('failure');
+            }
+            
+            levelComplete() {
+                this.gameState = 'levelcomplete';
+                document.getElementById('levelScore').textContent = `Skor Level: ${this.score}`;
+                document.getElementById('levelCompleteScreen').style.display = 'block';
+                this.playSound('success');
+            }
+            
+            togglePause() {
+                if (this.gameState === 'playing') {
+                    this.gameState = 'paused';
+                } else if (this.gameState === 'paused') {
+                    this.gameState = 'playing';
+                    this.lastTime = performance.now();
+                }
+            }
+            
+            handleClick() {
+                if (this.puzzleActive || this.choiceActive) return;
+                
+                // Handle game click logic
+                const mouseX = this.mouse.pressed ? this.mouse.x : this.touch.x;
+                const mouseY = this.mouse.pressed ? this.mouse.y : this.touch.y;
+                
+                // Check if clicked on entities
+                this.entities.forEach(entity => {
+                    if (!entity.collected && entity.type === 'fragment') {
+                        const dx = mouseX - entity.x;
+                        const dy = mouseY - entity.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance < 20) {
+                            entity.collected = true;
+                            this.fragmentsCollected++;
+                            this.score += 100;
+                            this.playSound('collect');
+                        }
+                    }
+                });
+            }
+            
+            render() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                // Draw cyber background
+                this.drawCyberBackground();
+                
+                if (this.gameState === 'playing') {
+                    // Draw entities
+                    this.entities.forEach(entity => {
+                        if (entity.type === 'fragment' && !entity.collected) {
+                            this.drawFragment(entity.x, entity.y);
+                        }
+                        else if (entity.type === 'virus') {
+                            this.drawVirus(entity.x, entity.y);
+                        }
+                        else if (entity.type === 'intrusion_bot') {
+                            this.drawIntrusionBot(entity.x, entity.y);
+                        }
+                    });
+                    
+                    // Draw scan effects
+                    this.drawScanEffects();
+                }
+            }
+            
+            drawCyberBackground() {
+                // Grid lines
+                this.ctx.strokeStyle = 'rgba(0, 255, 255, 0.1)';
+                this.ctx.lineWidth = 1;
+                
+                for (let x = 0; x < this.canvas.width; x += 50) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, 0);
+                    this.ctx.lineTo(x, this.canvas.height);
+                    this.ctx.stroke();
+                }
+                
+                for (let y = 0; y < this.canvas.height; y += 50) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(0, y);
+                    this.ctx.lineTo(this.canvas.width, y);
+                    this.ctx.stroke();
+                }
+                
+                // Random data points
+                for (let i = 0; i < 20; i++) {
+                    const x = Math.random() * this.canvas.width;
+                    const y = Math.random() * this.canvas.height;
+                    const size = Math.random() * 2 + 1;
+                    
+                    this.ctx.fillStyle = `rgba(0, ${Math.random() * 255}, 255, ${Math.random() * 0.3})`;
+                    this.ctx.beginPath();
+                    this.ctx.arc(x, y, size, 0, Math.PI * 2);
+                    this.ctx.fill();
+                }
+            }
+            
+            drawFragment(x, y) {
+                // Outer glow
+                const gradient = this.ctx.createRadialGradient(x, y, 0, x, y, 20);
+                gradient.addColorStop(0, 'rgba(0, 255, 255, 1)');
+                gradient.addColorStop(1, 'rgba(0, 255, 255, 0)');
+                
+                this.ctx.fillStyle = gradient;
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 20, 0, Math.PI * 2);
+                this.ctx.fill();
+                
+                // Core
+                this.ctx.fillStyle = '#00ffff';
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 8, 0, Math.PI * 2);
+                this.ctx.fill();
+                
+                // Pulse animation
+                const pulse = (Math.sin(performance.now() * 0.005) + 1) * 0.5;
+                this.ctx.strokeStyle = `rgba(255, 255, 255, ${pulse * 0.5})`;
+                this.ctx.lineWidth = 2;
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 12 + pulse * 4, 0, Math.PI * 2);
+                this.ctx.stroke();
+            }
+            
+            drawVirus(x, y) {
+                // Red glow
+                const gradient = this.ctx.createRadialGradient(x, y, 0, x, y, 15);
+                gradient.addColorStop(0, 'rgba(255, 0, 0, 1)');
+                gradient.addColorStop(1, 'rgba(255, 0, 0, 0)');
+                
+                this.ctx.fillStyle = gradient;
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 15, 0, Math.PI * 2);
+                this.ctx.fill();
+                
+                // Core
+                this.ctx.fillStyle = '#ff0000';
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 6, 0, Math.PI * 2);
+                this.ctx.fill();
+                
+                // Spikes
+                this.ctx.strokeStyle = '#ff0000';
+                this.ctx.lineWidth = 2;
+                for (let i = 0; i < 8; i++) {
+                    const angle = (i / 8) * Math.PI * 2 + performance.now() * 0.01;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, y);
+                    this.ctx.lineTo(
+                        x + Math.cos(angle) * 12,
+                        y + Math.sin(angle) * 12
+                    );
+                    this.ctx.stroke();
+                }
+            }
+            
+            drawIntrusionBot(x, y) {
+                // Orange glow
+                const gradient = this.ctx.createRadialGradient(x, y, 0, x, y, 25);
+                gradient.addColorStop(0, 'rgba(255, 100, 0, 1)');
+                gradient.addColorStop(1, 'rgba(255, 100, 0, 0)');
+                
+                this.ctx.fillStyle = gradient;
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 25, 0, Math.PI * 2);
+                this.ctx.fill();
+                
+                // Core
+                this.ctx.fillStyle = '#ff5500';
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 10, 0, Math.PI * 2);
+                this.ctx.fill();
+                
+                // Targeting reticle
+                this.ctx.strokeStyle = '#ffffff';
+                this.ctx.lineWidth = 1;
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 15, 0, Math.PI * 2);
+                this.ctx.stroke();
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(x - 8, y);
+                this.ctx.lineTo(x + 8, y);
+                this.ctx.moveTo(x, y - 8);
+                this.ctx.lineTo(x, y + 8);
+                this.ctx.stroke();
+            }
+            
+            drawScanEffects() {
+                // Random scan lines
+                if (Math.random() < 0.02) {
+                    const y = Math.random() * this.canvas.height;
+                    this.ctx.strokeStyle = 'rgba(0, 255, 0, 0.3)';
+                    this.ctx.lineWidth = 1;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(0, y);
+                    this.ctx.lineTo(this.canvas.width, y);
+                    this.ctx.stroke();
+                }
+                
+                // Data stream effects
+                if (Math.random() < 0.01) {
+                    const x = Math.random() * this.canvas.width;
+                    this.ctx.strokeStyle = 'rgba(0, 255, 255, 0.5)';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, 0);
+                    this.ctx.lineTo(x, this.canvas.height);
+                    this.ctx.stroke();
+                }
+            }
+            
+            gameLoop() {
+                const currentTime = performance.now();
+                const deltaTime = (currentTime - this.lastTime) / 1000;
+                this.lastTime = currentTime;
+                
+                if (this.gameState === 'playing') {
+                    this.update(deltaTime);
+                }
+                
+                this.render();
+                requestAnimationFrame(() => this.gameLoop());
+            }
+        }
+
+        // Initialize game when DOM is loaded
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                const game = new Game();
+                console.log('Rialo: Identity Quest initialized');
+            } catch (error) {
+                console.error('Game initialization failed:', error);
+                document.body.innerHTML = '<h1>Game failed to load. Please refresh the page.</h1>';
+            }
+        });
+    </script>
+</body>
+</html>
